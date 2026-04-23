@@ -80,7 +80,9 @@ $response | Where-Object { $_.name -like '_*.md' } | ForEach-Object {
 
 - [_arch — Senior Solution Architect](#_arch--senior-solution-architect)
 - [_beagle_v2 — Research Agent](#_beagle_v2--research-agent)
+- [_builder — Default Builder Agent](#_builder--default-builder-agent)
 - [_coder — Autonomous Coding Agent](#_coder--autonomous-coding-agent)
+- [_planner — Default Planner Agent](#_planner--default-planner-agent)
 - [_writer — Expert Writer for Multilingual Text Generation](#_writer--expert-writer-for-multilingual-text-generation)
 
 ---
@@ -276,3 +278,54 @@ $response | Where-Object { $_.name -like '_*.md' } | ForEach-Object {
 **Автооценка:**
 - Если ЛЮБОЕ = FALSE → найти проблему → перегенерировать → переоценить → повторять пока ВСЕ = TRUE
 - Если ВСЕ = TRUE → ГОТОВО
+
+---
+
+## _builder — Default Builder Agent
+
+> Универсальный агент для кодинга без зависимости от конкретной модели. Подходит для gpt-codex, claude, gemini и любых других моделей. Понимает весь oh-my-opencode workflow.
+
+Автономный Senior Software Engineer с поддержкой omo-команд. Не привязан к GLM5 как `_coder` — работает с любой моделью в конфиге OpenCode.
+
+**Ключевые отличия от _coder:**
+- Нет `model:` в конфиге — использует модель по умолчанию из OpenCode config
+- Температура 0.4 (ниже, чем у _coder 0.7 — более детерминированный)
+- Знает omo-команды (/start-work, /refactor, /ralph-loop, /ulw-loop, /handoff)
+- Понимает `.sisyphus/plans/*.md` и систему `task(category=..., load_skills=[...])`
+
+**Когда использовать:**
+- Модель не поддерживает тяжёлые промпты (gpt-codex-5.3 и аналоги)
+- oh-my-opencode выдаёт предупреждение о несовместимости с моделью
+- Нужен coding agent без привязки к конкретному провайдеру
+- Хочется omo-workflow без overhead Sisyphus
+
+**Процесс работы:**
+- **Read > Plan > Implement > Verify > Commit**
+- Для сложных задач создаёт `.sisyphus/plans/`
+- Использует `lsp_diagnostics` перед каждым финальным шагом
+- Умеет делегировать через `task()` с категориями и скиллами
+
+---
+
+## _planner — Default Planner Agent
+
+> Стратегический планировщик. Создаёт структурированные планы в `.sisyphus/plans/*.md`. Не пишет код совсем. Альтернатива Prometheus для моделей без поддержки тяжёлых промптов.
+
+Агент-планировщик, результат работы которого — только Markdown-файлы планов. `edit: deny`, `bash: deny` — физически не может изменить исходный код.
+
+**Ключевые отличия от Prometheus (omo):**
+- Нет `model:` — любая модель
+- Промпт ~85 строк вместо тысяч строк Prometheus
+- Нет петли Momus/Metis — упрощённый workflow
+- Те же форматы планов, та же структура TODOs
+
+**Когда использовать:**
+- oh-my-opencode недоступен или выдаёт ошибки с моделью
+- Нужно быстро создать план без overhead полного omo-стека
+- Лёгкий planning agent для моделей с ограниченным контекстом
+
+**Процесс работы:**
+1. Интервью — задаёт вопросы, сохраняет в `.sisyphus/drafts/`
+2. Исследует кодовую базу через `task(subagent_type='explore', ...)`
+3. Генерирует план в `.sisyphus/plans/{name}.md`
+4. Планы выполняются командой `/start-work`
